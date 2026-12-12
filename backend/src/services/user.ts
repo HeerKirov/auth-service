@@ -8,14 +8,14 @@ import { db, Knex } from "@/utils/db"
 
 export async function selectUsers(filter: UserFilter): Promise<ListResult<User>> {
     const builder = db.from<User>("user").orderBy("createTime", "desc").where("deleted", false)
-    if(filter.search) builder.where("username", "ilike", `%${filter.search}%`).orWhere("displayName", "ilike", `%${filter.search}%`)
+    if(filter.search) builder.where(q => q.where("username", "ilike", `%${filter.search}%`).orWhere("displayName", "ilike", `%${filter.search}%`))
     if(filter.enabled) builder.where("enabled", filter.enabled)
     if(filter.limit) builder.limit(filter.limit)
     if(filter.offset) builder.offset(filter.offset)
     const data = await builder
 
     const cBuilder = db.from<User>("user").where("deleted", false)
-    if(filter.search) cBuilder.where("username", "ilike", `%${filter.search}%`).orWhere("displayName", "ilike", `%${filter.search}%`)
+    if(filter.search) cBuilder.where(q => q.where("username", "ilike", `%${filter.search}%`).orWhere("displayName", "ilike", `%${filter.search}%`))
     if(filter.enabled) cBuilder.where("enabled", filter.enabled)
     const [{ count }] = await cBuilder.count()
     const total = parseInt(<string>count)

@@ -24,7 +24,7 @@ export async function auth(ctx: Context, next: Next) {
     if (path === "/authorize") {
         const authType = analyseAuthType(ctx, { basic: true, refreshToken: true })
         if(authType.type === "Basic") {
-            ctx.state = verifyBasicAuth(authType.username, authType.password)
+            ctx.state = await verifyBasicAuth(authType.username, authType.password)
             return await next()
         }else if(authType.type === "Bearer") {
             ctx.state = await verifyRefreshToken(authType.token, true, ctx)

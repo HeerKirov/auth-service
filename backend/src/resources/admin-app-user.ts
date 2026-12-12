@@ -1,5 +1,6 @@
 import { Context } from "koa"
 import { isDeepStrictEqual } from "util"
+import { State } from "@/schema/authorize"
 import { User } from "@/schema/user"
 import { offsetAndLimitFilter } from "@/schema/filters"
 import { adminUserInAppSchema, permissionArgumentsSchema, UserAppRelation } from "@/schema/user-app"
@@ -39,6 +40,14 @@ export async function putAppUserPermissions(ctx: Context) {
 
     const origin = await selectUserAppPermissions(user.id, userAppRelation.appId)
     const newPermissions = permissionArgumentsSchema.parse(ctx.request.body)
+
+    if(ctx.params.appId === config.app.appId) {
+        const state: State = ctx.state
+        const callerIsAdmin = (await state.getPermissions()).some(p => p.name === "ADMIN")
+        if(!callerIsAdmin && changesPrivilegedPermission(origin, newPermissions)) {
+            throw new ServerError(403, ErrorCode.Forbidden, "Only ADMIN can grant or revoke ADMIN and APP_ADMIN")
+        }
+    }
 
     const add: [number, Record<string, unknown>][] = []
     const remove: number[] = []
@@ -84,6 +93,14 @@ export async function putAppUserPermissions(ctx: Context) {
     ctx.response.body = adminUserInAppSchema.parse({user, userAppRelation, userAppPermissions})
 }
 
+
+function changesPrivilegedPermission(origin: Awaited<ReturnType<typeof selectUserAppPermissions>>, next: {name: string, args: Record<string, unknown>}[]): boolean {
+    const privileged = (name: string) => name === "ADMIN" || name === "APP_ADMIN"
+    const same = (name: string, args: Record<string, unknown>, otherName: string, otherArgs: Record<string, unknown>) => name === otherName && isDeepStrictEqual(args, otherArgs)
+    const grants = next.some(form => privileged(form.name) && !origin.some(j => same(form.name, form.args, j.appPermission.name, j.userAppPermission.arguments)))
+    const revokes = origin.some(old => privileged(old.appPermission.name) && !next.some(j => same(j.name, j.args, old.appPermission.name, old.userAppPermission.arguments)))
+    return grants || revokes
+}
 
 async function getDetail(ctx: Context): Promise<[User, UserAppRelation]> {
     const app = await getApp(ctx.params.appId)

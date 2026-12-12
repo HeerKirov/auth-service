@@ -12,20 +12,23 @@ export async function permission(ctx: Context, next: Next) {
         }
     }
 
-    //访问/admin/apps的API，一般要求ADMIN权限，不过对于/:appId的PATCH以及/:appId/sub，对应的APP_ADMIN也可以
+    //访问/admin/apps的API，一般要求ADMIN权限。对应应用的APP_ADMIN可以查看和修改应用本身、读取和轮换App Secret，以及管理该应用下的权限与用户。
     if(ctx.path.startsWith("/admin/apps")) {
         const state: State = ctx.state
         const permissions = await state.getPermissions()
         if(permissions.some(p => p.name === "ADMIN")) {
             //continue
         }else{
-            const matcher = ctx.path.match(/^\/admin\/apps\/(?<appId>[^\/]+)(\/(?<sub>permissions|users))?/)
+            const matcher = ctx.path.match(/^\/admin\/apps\/(?<appId>[^/]+)(?:\/(?<sub>permissions|users)(?:\/.*)?|\/(?<secret>secret))?$/)
             if(!matcher) {
                 throw new ServerError(403, ErrorCode.Forbidden, "Forbidden")
             }
             const appId = matcher.groups!["appId"]
             const sub = matcher.groups!["sub"]
-            if(sub || (!sub && ctx.method === "PATCH" || ctx.method === "GET")) {
+            const secret = matcher.groups!["secret"]
+            const appSelf = !sub && !secret && (ctx.method === "GET" || ctx.method === "PATCH")
+            const appSecret = secret && (ctx.method === "GET" || ctx.method === "PATCH")
+            if(sub || appSecret || appSelf) {
                 if(permissions.some(p => p.name === "ADMIN" || (p.name === "APP_ADMIN" && p.args["appId"] === appId))) {
                     //continue
                 }else{
