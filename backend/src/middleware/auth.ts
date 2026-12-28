@@ -52,7 +52,9 @@ export function analyseAuthType(ctx: Context, { basic, accessToken, refreshToken
     if(basic && headers.authorization?.toLowerCase().startsWith("basic ")) {
         const base64Credentials = headers.authorization.split(" ")[1]
         const credentials = Buffer.from(base64Credentials, "base64").toString("utf-8")
-        const [username, password] = credentials.split(":")
+        const separator = credentials.indexOf(":")
+        const username = separator >= 0 ? credentials.slice(0, separator) : credentials
+        const password = separator >= 0 ? credentials.slice(separator + 1) : ""
         return {type: "Basic", username, password} as const
     }
     if(refreshToken) {
@@ -99,7 +101,7 @@ export async function verifyRefreshToken(token: string, strict: boolean, ctx: Co
     }
 
     const now = Date.now()
-    if(record.lastRefreshTime.getTime() - now > await getSetting(SETTINGS.REFRESH_TOKEN_AUTO_FLUSH)) {
+    if(now - record.lastRefreshTime.getTime() > await getSetting(SETTINGS.REFRESH_TOKEN_AUTO_FLUSH)) {
         const token = await flushRefreshToken(record, now)
         const header = ctx.request.headers["refresh-token-name"]
         const cookieName = header !== undefined ? (typeof header === "string" ? header : header[0]) : "refresh-token"
