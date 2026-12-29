@@ -149,7 +149,7 @@ async function verifyAuthorizationCode(ctx: Context): Promise<object> {
     return {
         tokenType: "bearer",
         scope: "read write",
-        expireIn: expire / 3600,
+        expireIn: Math.floor(expire / 1000),
         refreshToken,
         accessToken,
         user: userSchema.parse(user)
@@ -165,7 +165,7 @@ async function refreshToken(ctx: Context): Promise<object> {
     return {
         tokenType: "bearer",
         scope: "read write",
-        expiresIn: expire / 3600,
+        expireIn: Math.floor(expire / 1000),
         accessToken
     }
 }
@@ -190,7 +190,7 @@ function tokenFromAnalyseOrForm(ctx: Context): string {
     if(authType.type === "Bearer") {
         return authType.token
     }
-    const form = refreshTokenSchema.safeParse(ctx.request.body)
+    const form = refreshTokenSchema.safeParse(transformCamelCase(ctx.request.body ?? {}))
     if(form.success) {
         return form.data.refreshToken
     }

@@ -40,7 +40,7 @@ const submit = () => {
     }
     for(const argument of selected.arguments) {
         const value = args[argument.name]
-        if(!value && !argument.optional) {
+        if((value === undefined || value === null || value === "") && !argument.optional) {
             error = `[${argument.comment ?? argument.name}]参数缺失。`
             return
         }else if(value !== undefined && typeof value !== argument.type) {
